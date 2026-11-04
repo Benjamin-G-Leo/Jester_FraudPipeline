@@ -1,7 +1,14 @@
 .venv/
 __pycache__/
 .pytest_cache/
-graphify-out/cache/
+# graphify makes a map of the code. Your global git settings ignore graphify-out/ everywhere, so this
+# turns it back on for this repo, but only for the three files worth sharing. Its internal files, the
+# cache and its backups stay out.
+!graphify-out/
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
+!graphify-out/graph.html
 .DS_Store
 .playwright-mcp/
 .env

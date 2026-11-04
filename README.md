@@ -134,6 +134,7 @@ With Redis, restarting loses nothing. To see the difference yourself, start the 
 | `scripts/restart_test.py` | The restart test above. |
 | `tests/` | Automatic checks (115 of them). |
 | `docs/` | The screenshots used in this README. |
+| `graphify-out/` | A map of the code, made by the graphify tool. `GRAPH_REPORT.md` is a short readable summary, `graph.html` is an interactive picture (download it and open it in a browser), and `graph.json` is the raw data. Refresh it with `graphify update .` |
 
 ## What keeps it from falling over
 
