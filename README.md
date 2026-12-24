@@ -248,7 +248,7 @@ This is a demo. To use it in a real company it would need:
 - **Reliability and scale:** several Kafka servers and a Redis with failover, the Python programs in containers (for example on Kubernetes), and a load test far beyond 100 purchases a second.
 - **Security and privacy:** real user accounts and roles (today there is at most one shared dashboard password, and it is off by default), a Kafka password, encryption for Kafka and Redis, secrets kept in a vault instead of a `.env` file, card-data (PCI-DSS) and privacy (GDPR) rules, and a security review.
 - **Monitoring:** metrics and alarms for delay, backlog, errors, and rules that suddenly stop firing, plus written recovery steps.
-- **Engineering habits:** automatic checks on every change (CI), a `LICENSE`, and separate dev, staging and production setups.
+- **Engineering habits:** automatic checks on every change (CI), and separate dev, staging and production setups.
 - **A real web app:** Streamlit suits an internal tool. Many users would need a backend API and a proper front end.
 
 If I did it, the order would be: automatic checks with Kafka and Redis, then a database for alerts, then logins and passwords, then Dockerfiles and settings from environment variables, then metrics.
@@ -256,6 +256,11 @@ If I did it, the order would be: automatic checks with Kafka and Redis, then a d
 Rough size (a guess): weeks for a solid internal tool, months for a small fintech, a year or more for bank-grade.
 
 </details>
+
+## License
+
+**All rights reserved.** You're welcome to read the code, but you may not copy, reuse, modify or deploy it without written
+permission. See [LICENSE](LICENSE).
 
 ---
 
