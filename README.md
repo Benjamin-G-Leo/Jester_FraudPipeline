@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon.svg" width="88" alt="A payment card with an alert">
+
 # Jester: Real-time Fraud Detection
 
 **Watches card purchases as they happen, flags the suspicious ones<br>and shows why on a live dashboard.**
@@ -11,7 +13,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-115-22A06B)
 
-[**What it catches**](#the-three-things-it-catches) · [**How it works**](#how-it-works) · [**Run it**](#run-it-yourself) · [**The restart test**](#why-redis-a-test-that-proves-it) · [**Limits**](#limits-worth-knowing)
+[**What it catches**](#the-three-things-it-catches) · [**How it works**](#how-it-works) · [**The logic**](#the-logic) · [**Run it**](#run-it-yourself) · [**The restart test**](#why-redis-a-test-that-proves-it) · [**Limits**](#limits-worth-knowing)
 
 <img src="docs/dashboard.png" width="820" alt="The live dashboard: counters, a world map of alerts, a legend and three lists of alerts">
 
@@ -60,6 +62,38 @@ flowchart LR
   D -.->|"unusable messages"| Q[/"Kafka<br/>transactions_dlq"/]
 ```
 
+## The logic
+
+For each purchase, the detector:
+
+1. **Checks the message.** Broken or incomplete ones are set aside so they can't stop the stream.
+2. **Loads its notes on the customer:** last city and time, usual spending, and recent purchases.
+3. **Runs three checks:**
+
+| Rule | The check |
+|---|---|
+| **Impossible travel** | `speed = distance ÷ time` since the last purchase. Flag it above 900 km/h, if the cities are at least 500 km apart. |
+| **Velocity** | Count purchases in the 10 seconds up to this one. Flag 6 or more. |
+| **Amount spike** | Flag it if it's over 5 times the customer's average *and* more than 4 standard deviations above it. |
+
+4. **Updates the notes.** A spike is left out of the average; otherwise one fraud would make the next one look normal.
+5. **Sends alerts, then confirms.** Kafka is told the batch is done only after the alerts are sent. After a crash, the batch is
+   read again, not skipped.
+
+The average and spread are kept as running totals (Welford's method), so the detector never needs a customer's full history.
+
+## Why these tools
+
+| Technology | What it does here | Why it fits |
+|---|---|---|
+| **Python** | All the logic | Short, readable rules that are easy to test |
+| **Apache Kafka** | Carries purchases and alerts | Handles a constant stream, can replay after a crash, and shares work between detectors while keeping each customer's purchases in order |
+| **Redis** | Remembers each customer | Fast enough to check on every purchase, and the notes survive a restart. Sorted sets suit a "last 10 seconds" window. |
+| **Streamlit** | The dashboard | A live web page written in Python, with no separate frontend |
+| **Plotly** | Charts and maps | Interactive maps with routes |
+| **Docker Compose** | Runs Kafka and Redis | One command, with nothing to install by hand |
+| **pytest** | The 115 tests | The rules don't depend on Kafka or Redis, so they're quick to test |
+
 ## Why Redis? A test that proves it
 
 The detector has to remember each customer. If it kept those notes only inside the program, a restart would wipe them and it would miss fraud that straddles the restart.
@@ -73,6 +107,26 @@ The detector has to remember each customer. If it kept those notes only inside t
 | Amount spike | missed | caught |
 
 With Redis, restarting loses nothing. To see the difference yourself, start the detector with the notes kept in the program instead: `STATE_BACKEND=memory .venv/bin/python -m fraud.detector`.
+
+## What each file does
+
+| File | What it does |
+|---|---|
+| [`docker-compose.yml`](docker-compose.yml) | Starts Kafka and Redis. |
+| [`.env.example`](.env.example) | The optional settings (the two passwords). Copy it to `.env` to use them. |
+| [`fraud/producer.py`](fraud/producer.py) | Makes the fake purchases and plants fraud. |
+| [`fraud/detector.py`](fraud/detector.py) | Reads purchases, runs the rules, sends alerts. |
+| [`fraud/rules.py`](fraud/rules.py) | The three fraud rules. This is the brain. |
+| [`fraud/state.py`](fraud/state.py) | Remembers each customer, in Redis (or in memory). |
+| [`fraud/collector.py`](fraud/collector.py) | Hands alerts to the dashboard. |
+| [`fraud/auth.py`](fraud/auth.py) | The dashboard's password check. |
+| [`fraud/retry.py`](fraud/retry.py) | Waits and tries again when Kafka or Redis is not ready yet. |
+| [`fraud/common.py`](fraud/common.py) | Shared settings, the list of 10 cities, and the distance formula. |
+| [`dashboard/app.py`](dashboard/app.py) | The web page. |
+| [`scripts/restart_test.py`](scripts/restart_test.py) | The restart test above. |
+| [`tests/`](tests/) | Automatic checks (115 of them). |
+| [`docs/`](docs/) | The screenshots used in this README. |
+| [`graphify-out/`](graphify-out/) | A map of the code, made by the graphify tool. `GRAPH_REPORT.md` is a short readable summary, `graph.html` is an interactive picture (download it and open it in a browser), and `graph.json` is the raw data. Refresh it with `graphify update .` |
 
 ## Run it yourself
 
@@ -200,29 +254,6 @@ This is a demo. To use it in a real company it would need:
 If I did it, the order would be: automatic checks with Kafka and Redis, then a database for alerts, then logins and passwords, then Dockerfiles and settings from environment variables, then metrics.
 
 Rough size (a guess): weeks for a solid internal tool, months for a small fintech, a year or more for bank-grade.
-
-</details>
-
-<details>
-<summary><b>Where things are</b></summary>
-
-| File | What it does |
-|---|---|
-| `docker-compose.yml` | Starts Kafka and Redis. |
-| `.env.example` | The optional settings (the two passwords). Copy it to `.env` to use them. |
-| `fraud/producer.py` | Makes the fake purchases and plants fraud. |
-| `fraud/detector.py` | Reads purchases, runs the rules, sends alerts. |
-| `fraud/rules.py` | The three fraud rules. This is the brain. |
-| `fraud/state.py` | Remembers each customer, in Redis (or in memory). |
-| `fraud/collector.py` | Hands alerts to the dashboard. |
-| `fraud/auth.py` | The dashboard's password check. |
-| `fraud/retry.py` | Waits and tries again when Kafka or Redis is not ready yet. |
-| `fraud/common.py` | Shared settings, the list of 10 cities, and the distance formula. |
-| `dashboard/app.py` | The web page. |
-| `scripts/restart_test.py` | The restart test above. |
-| `tests/` | Automatic checks (115 of them). |
-| `docs/` | The screenshots used in this README. |
-| `graphify-out/` | A map of the code, made by the graphify tool. `GRAPH_REPORT.md` is a short readable summary, `graph.html` is an interactive picture (download it and open it in a browser), and `graph.json` is the raw data. Refresh it with `graphify update .` |
 
 </details>
 
